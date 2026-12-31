@@ -1,0 +1,23 @@
+# Main experiment: 2x2 factorial of the two mitigations (qk-layernorm, z-loss), no weight decay
+# (the setting in which Wortsman et al. show output-logit divergence), 4 jointly scaled sizes,
+# 7 learning rates. 4 sizes x 2 x 2 x 7 = 112 runs, seed 0.
+# Every run uses 16,384 tokens per step. s3 and s4 split it into 2 micro-batches of 16 sequences:
+# at batch 32 they exceed 8 GB, and under WSL2 the driver then pages to system RAM (about 4x slower).
+base:
+  tokens: 50000000
+  weight_decay: 0.0
+grid:
+  - size: [s1, s2]
+    batch_size: [32]
+    grad_accum: [1]
+    qk_norm: [false, true]
+    z_coef: [0.0, 0.0001]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps
+    seed: [0]
+  - size: [s3, s4]
+    batch_size: [16]
+    grad_accum: [2]
+    qk_norm: [false, true]
+    z_coef: [0.0, 0.0001]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+    seed: [0]

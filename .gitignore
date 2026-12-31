@@ -6,3 +6,7 @@ __pycache__/
 *.tmp
 *.patch
 *:Zone.Identifier
+venv/
+.venv/
+results_timing*/
+*.log

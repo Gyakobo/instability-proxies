@@ -18,6 +18,8 @@ import argparse
 import json
 import math
 import os
+
+os.environ.setdefault("TRITON_DEFAULT_FP_FUSION", "1")  # keep Triton's current default, silence its warning
 import shutil
 import time
 
@@ -185,6 +187,8 @@ def main(cfg):
     mcfg = GPTConfig(seq_len=cfg["seq_len"], n_layer=cfg["n_layer"], width=cfg["width"],
                      head_dim=cfg["head_dim"], qk_norm=cfg["qk_norm"], rope=cfg["rope"], tie=cfg["tie"])
     model = GPT(mcfg).to(device)
+    if device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     n_params, n_nonemb = model.num_params(False), model.num_params(True)
     opt = build_optimizer(model, cfg)
     use_compile = cfg["compile"] and device == "cuda"
@@ -258,12 +262,14 @@ def main(cfg):
                curve=curve, probes=probes, grad_rms=grads, wall_time_s=wall,
                tok_per_s=(curve[-1]["tokens"] / wall if curve[-1]["tokens"] else None),
                torch_version=torch.__version__,
+               peak_mem_gb=(torch.cuda.max_memory_allocated() / 1e9 if device == "cuda" else None),
                gpu=(torch.cuda.get_device_name(0) if device == "cuda" else "cpu"))
     tmp = out_path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(res, f, indent=1, default=float)
     os.replace(tmp, out_path)  # atomic: an interrupted run never leaves a half-written result
-    print(f"[done] {rid}: final val {res['final_val']:.4f} in {wall / 60:.1f} min")
+    print(f"[done] {rid}: final val {res['final_val']:.4f} in {wall / 60:.1f} min"
+          + (f", peak GPU memory {res['peak_mem_gb']:.2f} GB" if res["peak_mem_gb"] else ""))
 
 
 if __name__ == "__main__":

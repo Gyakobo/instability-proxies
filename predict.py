@@ -1,8 +1,8 @@
 """Predict which learning rates will fail at the held-out size s5, before running it
 (Wortsman et al. 2024, Sec. 3.4, on attention-logit growth).
 
-  python predict.py            # fit on s1-s4 -> predictions/s5.json   (commit this BEFORE 5_predict.yaml)
-  python predict.py --check    # after 5_predict.yaml: compare the predictions with what happened
+  python predict.py            # fit on s1-s4 -> predictions/s5.json   (commit this BEFORE 3_predict.yaml)
+  python predict.py --check    # after 3_predict.yaml: compare the predictions with what happened
 
 For the arm without qk-layernorm (z-loss on, core setting) and each lr, fit a quadratic in
 log10(non-embedding params) to log10(max attention logit at --step) over s1-s4, then extrapolate
@@ -60,7 +60,7 @@ def main():
             pred = json.load(f)
         s5 = df[df["size"] == "s5"]
         if s5.empty:
-            raise SystemExit("no s5 results yet: run configs/5_predict.yaml")
+            raise SystemExit("no s5 results yet: run configs/3_predict.yaml")
         rows = []
         for p in pred["per_lr"]:
             g = s5[np.isclose(s5["lr"], p["lr"])]
@@ -116,7 +116,7 @@ def main():
     print(f"threshold {thr:.3g} (separates s1-s4 failures: {separable})")
     for p in per_lr:
         print(f"  lr {p['lr']:<7g} predicted max logit {p['predicted_logit']:10.3g}  failed: {p['predicted_failed']}")
-    print(f"-> {a.out}  (commit it before running configs/5_predict.yaml)")
+    print(f"-> {a.out}  (commit it before running configs/3_predict.yaml)")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Run every combination of a grid config, one subprocess per run. Re-running skips finished runs.
 
-  python sweep.py configs/2_core.yaml            # run it
-  python sweep.py configs/2_core.yaml --list     # show runs and how many are done
+  python sweep.py configs/1_core.yaml            # run it
+  python sweep.py configs/1_core.yaml --list     # show runs and how many are done
 """
 import argparse
 import itertools

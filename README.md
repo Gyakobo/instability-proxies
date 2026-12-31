@@ -15,8 +15,8 @@ tokens of TinyStories on one RTX 3070 Ti.
 1. **RQ1 (attention logits):** without qk-layernorm, does the max attention logit grow at high lr, and does the loss
    suffer? Does LR sensitivity rise with size, and does qk-layernorm remove the growth and lower the sensitivity?
 2. **RQ2 (output logits):** without weight decay or z-loss, does log Z drift away from 0, and does z-loss fix it?
-3. **RQ3 (other interventions, Sec. 3.2 of the paper):** independent vs coupled weight decay, warm-up length, AdamW eps.
-   Includes a check of the paper's claim that eps 1e-8 is too large: is the gradient RMS anywhere near eps at this scale?
+3. **RQ3 (AdamW epsilon):** the paper finds eps = 1e-8 too large for billion-parameter models because gradient RMS
+   falls toward it. Is the gradient RMS anywhere near eps at this scale? (Answered from the logged gradient RMS; no extra runs.)
 4. **RQ4 (prediction):** fitting the max attention logit at s1–s4, can we say in advance which learning rates fail at
    the held-out size s5? The prediction is written and committed before s5 is run.
 
@@ -48,32 +48,30 @@ on TPU. µP is left out (studied in our earlier work on lr transfer).
 ```bash
 pip install -r requirements.txt
 python tests/test_model.py                    # unit tests (CPU, seconds)
-python prepare_data.py                        # only if no existing tokenisation is found (see below)
 python sweep.py configs/0_smoke.yaml          # pipeline check, a few minutes
-python sweep.py configs/1_pilot.yaml          # go/no-go: s4, qk-LN off vs on (14 runs, all reused by the core)
-python sweep.py configs/2_core.yaml           # main grid: 112 runs
-python analyze.py                             # tables -> analysis/, figures -> figures/
-python sweep.py configs/3_interventions.yaml  # 84 runs
-python sweep.py configs/4_seeds.yaml          # 56 runs
-python predict.py && git add predictions && git commit -m "s5 predictions"   # BEFORE the next line
-python sweep.py configs/5_predict.yaml        # 7 runs at s5
-python predict.py --check
-python analyze.py
+nohup bash run_all.sh > run_all.log 2>&1 &    # everything below, in order; resumable
+tail -f run_all.log
 ```
-- Sweeps are resumable: finished runs (`results/<run_id>.json`) are skipped. `python sweep.py <config> --list` shows progress.
-- Out of memory: set `batch_size: 16` and `grad_accum: 2` in that config (same tokens/step).
+`run_all.sh` runs `1_core` (112 runs), `2_seeds` (28 runs), writes and commits `predictions/s5.json`, runs
+`3_predict` (7 runs at s5), checks the predictions and builds the tables and figures. If it stops, run the same
+`nohup` line again: finished runs (`results/<run_id>.json`) are skipped and the prediction is never rewritten.
+`python sweep.py <config> --list` shows progress of one config.
+
+**Memory and speed (RTX 3070 Ti, 8 GB, WSL2).** Every run uses 16,384 tokens per step. s3 and s4 split it into
+2 micro-batches of 16 sequences and s5 into 4 of 8: at batch 32 they exceed 8 GB, and under WSL2 the driver then pages
+to system RAM instead of failing, which made s3 and s4 about 4x slower. Measured throughput (tok/s, compile time included):
+s1 219k, s2 152k, s3 86k, s4 62k. Estimated time: core about 13 h, seeds about 5 h, s5 about 4 h (diverged runs stop early).
+
 - `torch.compile` is on by default (CUDA only) and needs a C compiler; without one train.py warns and runs uncompiled.
-  Keep the same setting for every run (each result records `compiled`).
+  Keep the same setting for every run (each result records `compiled` and its peak GPU memory).
 - Data: if `data/tinystories/` has no `.bin` files, train.py uses `$TS_DATA_DIR`, then `../muon-lr-transfer/data/tinystories`,
   `../wsd-replication/data`, `../loss-curve-laws/data` (same tokenisation). Run `prepare_data.py` only if none exists.
-
-**Time budget.** Check the tok/s printed by the pilot, then `hours ≈ Σ 50M / tok_s / 3600`. Diverged runs stop early.
 
 ## Outputs
 - `results/*.json`: one per run (config, loss curve, probes, gradient RMS, timing).
 - `analysis/runs.csv`, `analysis/lr_sensitivity_by_seed.csv`, `analysis/lr_sensitivity.csv`.
-- `figures/fig1`–`fig6`: loss vs lr, LR sensitivity vs size, attention logits, log Z, other interventions, gradient RMS.
-- `predictions/s5.json` (committed before the s5 runs) and `predictions/s5_check.json`.
+- `figures/`: loss vs lr (fig1), LR sensitivity vs size (fig2), attention logits (fig3), log Z (fig4), gradient RMS vs eps (fig6).
+- `predictions/s5.json` (committed by run_all.sh before the s5 runs) and `predictions/s5_check.json`.
 
 ## Reference
 M. Wortsman et al., "Small-scale proxies for large-scale Transformer training instabilities," ICLR 2024. arXiv:2309.14322.

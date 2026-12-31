@@ -1,0 +1,13 @@
+# A second seed for every core arm at the largest core size (28 runs), so differences in
+# LR sensitivity can be compared with seed-to-seed noise.
+base:
+  tokens: 50000000
+  weight_decay: 0.0
+  batch_size: 16
+  grad_accum: 2
+grid:
+  size: [s4]
+  qk_norm: [false, true]
+  z_coef: [0.0, 0.0001]
+  lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+  seed: [1]
