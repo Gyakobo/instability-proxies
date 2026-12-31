@@ -1,0 +1,16 @@
+# Pipeline check on whatever data_dir holds (synthetic is fine). Minutes on GPU.
+base:
+  width: 128
+  n_layer: 2
+  tokens: 200000
+  seq_len: 128
+  batch_size: 8
+  eval_interval: 50
+  eval_batches: 4
+  probe_interval: 25
+  out_dir: results_smoke
+grid:
+  qk_norm: [false, true]
+  z_coef: [0.0, 0.0001]
+  lr: [0.001, 0.1]
+  seed: [0]

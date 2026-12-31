@@ -1,0 +1,31 @@
+# Other interventions from Wortsman et al. Sec. 3.2, at sizes s2 and s4 (84 runs).
+# The reference arm (qk_norm + z-loss, no decay, 5 % warm-up, eps 1e-8) comes from 2_core.yaml.
+base:
+  tokens: 50000000
+  batch_size: 32
+grid:
+  # weight decay: independent 1e-4 (the paper's default) vs coupled 0.1 (the common AdamW default)
+  - size: [s2, s4]
+    qk_norm: [true]
+    z_coef: [0.0001]
+    weight_decay: [0.0001]
+    wd_mode: [independent]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps
+  - size: [s2, s4]
+    qk_norm: [true]
+    z_coef: [0.0001]
+    weight_decay: [0.1]
+    wd_mode: [coupled]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps
+  # AdamW epsilon: the paper finds 1e-8 too large at billions of parameters; is it at ours?
+  - size: [s2, s4]
+    qk_norm: [true]
+    z_coef: [0.0001]
+    adam_eps: [1.0e-15, 1.0e-6]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps
+  # warm-up length, on the arm without qk-layernorm (where the paper says it matters most)
+  - size: [s2, s4]
+    qk_norm: [false]
+    z_coef: [0.0001]
+    warmup_frac: [0.01, 0.25]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps

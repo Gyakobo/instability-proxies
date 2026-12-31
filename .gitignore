@@ -1,0 +1,8 @@
+data/
+results_smoke/
+figures_smoke/
+__pycache__/
+*.pyc
+*.tmp
+*.patch
+*:Zone.Identifier

@@ -1,0 +1,11 @@
+# Go/no-go check (14 runs, largest core size): does the attention-logit instability show up at all
+# at this scale and token budget? Every run here is also part of 2_core.yaml, so none is wasted.
+base:
+  tokens: 50000000
+  batch_size: 32        # 16,384 tokens/step; out of memory -> batch_size 16 + grad_accum 2
+grid:
+  size: [s4]
+  qk_norm: [false, true]
+  z_coef: [0.0001]
+  lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps
+  seed: [0]

@@ -1,0 +1,12 @@
+# Seeds 1 and 2 for every core arm at the largest core size (56 runs), so LR-sensitivity
+# differences can be compared with seed-to-seed noise.
+base:
+  tokens: 50000000
+  batch_size: 32
+  weight_decay: 0.0
+grid:
+  size: [s4]
+  qk_norm: [false, true]
+  z_coef: [0.0, 0.0001]
+  lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]   # Wortsman et al.'s grid, half-decade steps
+  seed: [1, 2]
