@@ -61,6 +61,26 @@ def test_qk_norm_bounds_logits_and_probe_runs():
         assert (mx <= 8.5) if qk else (mx > 100), (qk, mx)
 
 
+def test_softcap():
+    """A very large cap must match the fused kernel; a small one bounds what softmax sees."""
+    torch.manual_seed(0)
+    x, y = torch.randint(0, 128, (2, 32)), torch.randint(0, 128, (2, 32))
+    ref = GPT(GPTConfig(width=128, n_layer=2, vocab_size=128, seq_len=32))
+    big = GPT(GPTConfig(width=128, n_layer=2, vocab_size=128, seq_len=32, attn_softcap=1e6))
+    big.load_state_dict(ref.state_dict())
+    with torch.no_grad():
+        assert torch.allclose(ref(x), big(x), atol=1e-4)
+    from model import Attention
+    a = Attention(GPTConfig(width=128, n_layer=1, seq_len=32, attn_softcap=5.0))
+    with torch.no_grad():
+        a.q.weight.mul_(100); a.k.weight.mul_(100)
+        a.probe = {}
+        from model import rope_tables
+        cos, sin = rope_tables(32, 64, "cpu")
+        out = a(torch.randn(1, 32, 128), cos, sin)
+    assert torch.isfinite(out).all() and a.probe["max_logit"] > 5.0  # probe reports the raw logit
+
+
 def test_sizes():
     for s, (w, L) in SIZES.items():
         m = GPT(GPTConfig(width=w, n_layer=L))

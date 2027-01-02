@@ -57,6 +57,16 @@ tail -f run_all.log
 `nohup` line again: finished runs (`results/<run_id>.json`) are skipped and the prediction is never rewritten.
 `python sweep.py <config> --list` shows progress of one config.
 
+**Round 2** (`run_round2.sh`, 238 runs, about 35 h): a second pre-registered test at s5
+(`4_s5_followup`: a new seed without qk-layernorm, and qk-layernorm at s5; predictions in
+`predictions/s5_followup.json`, written by `early_warning.py --preregister` from s1-s4 results before any of these runs),
+seed 1 at s1-s3 (`5_seeds_small`), warm-up length (`6_warmup`), weight decay (`7_weight_decay`) and attention-logit
+soft-capping (`8_softcap`). `early_warning.py --table` scans how early in training a run's own max attention logit
+separates runs that fail from runs that don't.
+```bash
+nohup bash run_round2.sh > run_round2.log 2>&1 &
+```
+
 **Memory and speed (RTX 3070 Ti, 8 GB, WSL2).** Every run uses 16,384 tokens per step. s3 and s4 split it into
 2 micro-batches of 16 sequences and s5 into 4 of 8: at batch 32 they exceed 8 GB, and under WSL2 the driver then pages
 to system RAM instead of failing, which made s3 and s4 about 4x slower. Measured throughput (tok/s, compile time included):
@@ -72,6 +82,8 @@ s1 219k, s2 152k, s3 86k, s4 62k. Estimated time: core about 13 h, seeds about 5
 - `analysis/runs.csv`, `analysis/lr_sensitivity_by_seed.csv`, `analysis/lr_sensitivity.csv`.
 - `figures/`: loss vs lr (fig1), LR sensitivity vs size (fig2), attention logits (fig3), log Z (fig4), gradient RMS vs eps (fig6).
 - `predictions/s5.json` (committed by run_all.sh before the s5 runs) and `predictions/s5_check.json`.
+- `predictions/s5_followup.json` (committed before round 2) and `predictions/s5_followup_check.json`; `analysis/early_warning.csv`.
+- `figures/fig7_early_warning`, `figures/fig8_s5`.
 
 ## Reference
 M. Wortsman et al., "Small-scale proxies for large-scale Transformer training instabilities," ICLR 2024. arXiv:2309.14322.

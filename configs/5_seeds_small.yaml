@@ -1,0 +1,18 @@
+# Seed 1 for every core arm at s1-s3 (84 runs): seed-to-seed spread of LR sensitivity at every size.
+base:
+  tokens: 50000000
+  weight_decay: 0.0
+  seed: 1
+grid:
+  - size: [s1]
+    batch_size: [32]
+    grad_accum: [1]
+    qk_norm: [false, true]
+    z_coef: [0.0, 0.0001]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+  - size: [s2, s3]   # s2 peaked at 7.7 GB at batch 32 (close to paging): 16 x 2 is safer
+    batch_size: [16]
+    grad_accum: [2]
+    qk_norm: [false, true]
+    z_coef: [0.0, 0.0001]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]

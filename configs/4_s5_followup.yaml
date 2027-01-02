@@ -1,0 +1,18 @@
+# Second pre-registered test at the held-out size s5 (14 runs). predictions/s5_followup.json was
+# written from s1-s4 results before any of these runs and is committed with this config.
+#   qk0, seed 1: a new seed of the arm without qk-layernorm
+#   qk1, seed 0: does qk-layernorm still remove the instability at 85M non-embedding parameters?
+base:
+  tokens: 50000000
+  weight_decay: 0.0
+  batch_size: 8
+  grad_accum: 4
+  size: s5
+  z_coef: 0.0001
+grid:
+  - qk_norm: [false]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+    seed: [1]
+  - qk_norm: [true]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+    seed: [0]

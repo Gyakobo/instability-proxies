@@ -15,7 +15,7 @@ import yaml
 
 from train import DEFAULTS, run_id_of
 
-ORDER = ["size", "qk_norm", "z_coef", "weight_decay", "wd_mode", "warmup_frac", "adam_eps", "lr", "seed"]
+ORDER = ["size", "qk_norm", "z_coef", "weight_decay", "wd_mode", "warmup_frac", "adam_eps", "attn_softcap", "lr", "seed"]
 # small models finish first, so partial sweeps are usable
 
 

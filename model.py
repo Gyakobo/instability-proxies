@@ -31,6 +31,7 @@ class GPTConfig:
     width: int = 256
     head_dim: int = 64
     qk_norm: bool = False
+    attn_softcap: float = 0.0  # >0: cap attention logits at c*tanh(z/c) (Gemma 2 style)
     rope: bool = True
     tie: bool = False
 
@@ -55,7 +56,7 @@ def apply_rope(x, cos, sin):  # x: (B, H, T, hd), rotate pairs (x1, x2) = first/
 class Attention(nn.Module):
     def __init__(self, c: GPTConfig):
         super().__init__()
-        self.nh, self.hd, self.use_rope = c.n_head, c.head_dim, c.rope
+        self.nh, self.hd, self.use_rope, self.cap = c.n_head, c.head_dim, c.rope, c.attn_softcap
         self.q = nn.Linear(c.width, c.width, bias=False)
         self.k = nn.Linear(c.width, c.width, bias=False)
         self.v = nn.Linear(c.width, c.width, bias=False)
@@ -77,12 +78,18 @@ class Attention(nn.Module):
                 qf, kf = q.float(), k.float()
                 z = (qf @ kf.transpose(-2, -1)) / math.sqrt(self.hd)
                 mask = torch.ones(T, T, device=x.device, dtype=torch.bool).tril()
-                self.probe.update(
+                self.probe.update(  # max_logit is before any soft-cap
                     max_logit=z.masked_fill(~mask, float("-inf")).amax().item(),
                     q_norm=qf.norm(dim=-1).mean().item(),
                     k_norm=kf.norm(dim=-1).mean().item(),
                 )
-        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        if self.cap > 0:  # explicit attention: fused kernels cannot cap the logits
+            z = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(self.hd))
+            z = self.cap * torch.tanh(z.float() / self.cap)
+            mask = torch.ones(T, T, device=x.device, dtype=torch.bool).tril()
+            y = z.masked_fill(~mask, float("-inf")).softmax(dim=-1).type_as(v) @ v
+        else:
+            y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         return self.proj(y.transpose(1, 2).contiguous().view(B, T, C))
 
 

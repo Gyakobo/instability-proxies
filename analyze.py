@@ -31,7 +31,8 @@ GRID = [3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 1e-1, 3e-1]
 
 def label_of(c):
     """Human-readable arm name; core arms get their CORE_ARMS name."""
-    core = (c["weight_decay"] == 0 and c["warmup_frac"] == 0.05 and c["adam_eps"] == 1e-8)
+    cap = c.get("attn_softcap", 0.0)
+    core = (c["weight_decay"] == 0 and c["warmup_frac"] == 0.05 and c["adam_eps"] == 1e-8 and not cap)
     base = CORE_ARMS[(bool(c["qk_norm"]), float(c["z_coef"]))]
     if core:
         return base
@@ -42,6 +43,8 @@ def label_of(c):
         extra.append(f"warm-up {c['warmup_frac']:.0%}")
     if c["adam_eps"] != 1e-8:
         extra.append(f"eps {c['adam_eps']:g}")
+    if cap:
+        extra.append(f"softcap {cap:g}")
     return f"{base}, " + ", ".join(extra)
 
 
@@ -225,6 +228,46 @@ def figures(df, sens, raw, figs):
     save(fig, "fig6_grad_rms")
 
 
+def extra_figures(df, raw, figs):
+    """fig7: early-warning scatter; fig8: held-out size s5, loss vs lr for every s5 run."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from early_warning import STEPS, logit_at, threshold, train_set, with_failures
+    d = with_failures(df)
+    step = 250
+    d["logit"] = [logit_at(raw[r], step) for r in d["run_id"]]
+    thr, _ = threshold(train_set(d), "logit")
+    best = d.groupby(["size", "arm", "seed"])["final_val"].transform("min")
+    d["excess"] = (d["final_val"].fillna(d["init_val"]).clip(upper=d["init_val"]) - best).clip(lower=1e-3)
+    fig, ax = plt.subplots(figsize=(4.5, 3.2), constrained_layout=True)
+    for qk, m, lab in [(False, "o", "no qk-LN"), (True, "s", "qk-LN")]:
+        g = d[d["qk_norm"] == qk]
+        ax.scatter(g["logit"], g["excess"], s=10, marker=m, c=np.where(g["failed"], "#d62728", "#1f77b4"),
+                   alpha=0.7, label=lab)
+    ax.axvline(thr, color="k", ls="--", lw=0.8)
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlabel(f"max attention logit at step {step}")
+    ax.set_ylabel("final loss above group best")
+    ax.legend(frameon=False, fontsize=7)
+    for ext in ("pdf", "png"):
+        fig.savefig(os.path.join(figs, f"fig7_early_warning.{ext}"))
+    plt.close(fig)
+    s5 = d[d["size"] == "s5"]
+    if not s5.empty:
+        fig, ax = plt.subplots(figsize=(4.5, 3.2), constrained_layout=True)
+        for (lab, seed), g in s5.groupby(["label", "seed"]):
+            g = g.sort_values("lr")
+            y = g["final_val"].fillna(g["init_val"]).clip(upper=g["init_val"])
+            ax.plot(g["lr"], y, "o-", ms=3, label=f"{lab}, seed {seed}")
+        ax.set_xscale("log"); ax.set_xlabel("peak learning rate"); ax.set_ylabel("final validation loss")
+        ax.set_title("s5 (85M non-emb., held out)")
+        ax.legend(frameon=False, fontsize=7)
+        for ext in ("pdf", "png"):
+            fig.savefig(os.path.join(figs, f"fig8_s5.{ext}"))
+        plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", nargs="+", default=["results"])
@@ -241,6 +284,7 @@ def main():
     pd.set_option("display.width", 160)
     print(sens.drop(columns=["arm"]).to_string(index=False, float_format=lambda v: f"{v:.4g}"))
     figures(df, sens, raw, a.figs)
+    extra_figures(df, raw, a.figs)
     print(f"tables -> {a.out}/, figures -> {a.figs}/")
 
 

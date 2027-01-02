@@ -1,0 +1,19 @@
+# Weight decay, with and without qk-layernorm, at s3 and s4 (56 runs):
+# independent 1e-4 (Wortsman et al.'s default) and coupled 0.1 (the usual PyTorch AdamW setting).
+base:
+  tokens: 50000000
+  batch_size: 16
+  grad_accum: 2
+  z_coef: 0.0001
+  seed: 0
+grid:
+  - size: [s3, s4]
+    qk_norm: [false, true]
+    weight_decay: [0.0001]
+    wd_mode: [independent]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+  - size: [s3, s4]
+    qk_norm: [false, true]
+    weight_decay: [0.1]
+    wd_mode: [coupled]
+    lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]

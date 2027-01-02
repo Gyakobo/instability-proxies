@@ -30,7 +30,7 @@ from model import GPT, GPTConfig, SIZES
 
 DEFAULTS = dict(
     size=None, width=256, n_layer=4, head_dim=64, seq_len=512, rope=True, tie=False,
-    qk_norm=False, z_coef=0.0,
+    qk_norm=False, z_coef=0.0, attn_softcap=0.0,
     batch_size=32, grad_accum=1, tokens=50_000_000,
     lr=1e-3, min_lr=1e-5,  # linear warm-up, then cosine to the absolute min_lr (as in the paper)
     warmup_frac=0.05,
@@ -52,8 +52,9 @@ def resolve(cfg):
 def arm_of(cfg):
     """Short tag for the intervention settings (everything but size, lr and seed)."""
     wd = "wd0" if cfg["weight_decay"] == 0 else f"wd{cfg['wd_mode'][0]}{cfg['weight_decay']:g}"
+    cap = f"_cap{cfg['attn_softcap']:g}" if cfg.get("attn_softcap") else ""  # old run ids unchanged
     return (f"qk{int(cfg['qk_norm'])}_z{cfg['z_coef']:g}_{wd}"
-            f"_wu{cfg['warmup_frac']:g}_eps{cfg['adam_eps']:g}")
+            f"_wu{cfg['warmup_frac']:g}_eps{cfg['adam_eps']:g}{cap}")
 
 
 def run_id_of(cfg):
@@ -185,7 +186,8 @@ def main(cfg):
         ctx = nullcontext()
 
     mcfg = GPTConfig(seq_len=cfg["seq_len"], n_layer=cfg["n_layer"], width=cfg["width"],
-                     head_dim=cfg["head_dim"], qk_norm=cfg["qk_norm"], rope=cfg["rope"], tie=cfg["tie"])
+                     head_dim=cfg["head_dim"], qk_norm=cfg["qk_norm"], rope=cfg["rope"], tie=cfg["tie"],
+                     attn_softcap=cfg["attn_softcap"])
     model = GPT(mcfg).to(device)
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()

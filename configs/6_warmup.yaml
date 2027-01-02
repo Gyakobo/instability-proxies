@@ -1,0 +1,14 @@
+# Warm-up length 1 % and 25 % (core: 5 %), with and without qk-layernorm, at s3 and s4 (56 runs).
+# Practical question: can a longer warm-up stand in for qk-layernorm?
+base:
+  tokens: 50000000
+  weight_decay: 0.0
+  batch_size: 16
+  grad_accum: 2
+  z_coef: 0.0001
+  seed: 0
+grid:
+  size: [s3, s4]
+  qk_norm: [false, true]
+  warmup_frac: [0.01, 0.25]
+  lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]

@@ -1,0 +1,15 @@
+# Attention-logit soft-capping (c * tanh(z / c), as in Gemma 2) as an alternative to qk-layernorm,
+# on the arm without qk-layernorm, at s3 and s4, caps 20 and 50 (28 runs). Explicit attention needs
+# more memory than the fused kernel, hence 4 micro-batches of 8.
+base:
+  tokens: 50000000
+  weight_decay: 0.0
+  batch_size: 8
+  grad_accum: 4
+  z_coef: 0.0001
+  qk_norm: false
+  seed: 0
+grid:
+  size: [s3, s4]
+  attn_softcap: [20.0, 50.0]
+  lr: [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
